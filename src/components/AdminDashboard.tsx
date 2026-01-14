@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import { sendConfirmationEmail, sendStatusEmailEmailJS } from "@/lib/email";
 import { 
   Users, Clock, CheckCircle, XCircle, Search, 
   Eye, Trash2, RefreshCw, Filter, ChevronDown, ExternalLink,
@@ -77,41 +78,40 @@ const AdminDashboard: React.FC = () => {
   }, [searchTerm, statusFilter, rsvps]);
 
   const sendStatusEmail = async (rsvp: RSVP, newStatus: string) => {
-    if (newStatus !== 'confirmed' && newStatus !== 'rejected') return;
-    
-    setSendingEmail(rsvp.id);
-    setEmailStatus(null);
+  if (newStatus !== "confirmed" && newStatus !== "rejected") return;
 
-    try {
-      const { data, error } = await supabase.functions.invoke('send-email', {
-        body: {
-          type: newStatus === 'confirmed' ? 'payment_verified' : 'payment_rejected',
-          to: rsvp.email,
-          guestName: rsvp.full_name,
-          confirmationCode: rsvp.confirmation_code || 'N/A'
-        }
-      });
+  setSendingEmail(rsvp.id);
+  setEmailStatus(null);
 
-      if (error) throw error;
+  try {
+    // ✅ Send EmailJS status email
+    await sendStatusEmailEmailJS({
+      to_email: rsvp.email,
+      guest_name: rsvp.full_name,
+      confirmation_code: rsvp.confirmation_code || "N/A",
+      payment_method: rsvp.payment_method,
+      status: newStatus,
+    });
 
-      setEmailStatus({
-        id: rsvp.id,
-        status: 'success',
-        message: `Email sent to ${rsvp.email}`
-      });
+    setEmailStatus({
+      id: rsvp.id,
+      status: "success",
+      message: `Email sent to ${rsvp.email}`,
+    });
 
-      setTimeout(() => setEmailStatus(null), 3000);
-    } catch (error: any) {
-      console.error('Failed to send email:', error);
-      setEmailStatus({
-        id: rsvp.id,
-        status: 'error',
-        message: 'Failed to send email notification'
-      });
-    } finally {
-      setSendingEmail(null);
-    }
-  };
+    setTimeout(() => setEmailStatus(null), 3000);
+  } catch (error: any) {
+    console.error("Failed to send email:", error);
+    setEmailStatus({
+      id: rsvp.id,
+      status: "error",
+      message: "Failed to send email notification",
+    });
+  } finally {
+    setSendingEmail(null);
+  }
+};
+
 
   const updateStatus = async (id: string, newStatus: string) => {
     const rsvp = rsvps.find(r => r.id === id);
@@ -220,46 +220,48 @@ const AdminDashboard: React.FC = () => {
     }
   };
 
-  const resendEmail = async (rsvp: RSVP, type: 'confirmation' | 'status') => {
-    setSendingEmail(rsvp.id);
-    setEmailStatus(null);
+  const resendEmail = async (rsvp: RSVP, type: "confirmation" | "status") => {
+  setSendingEmail(rsvp.id);
+  setEmailStatus(null);
 
-    try {
-      let emailType = 'rsvp_confirmation';
-      if (type === 'status') {
-        emailType = rsvp.status === 'confirmed' ? 'payment_verified' : 'payment_rejected';
-      }
-
-      const { error } = await supabase.functions.invoke('send-email', {
-        body: {
-          type: emailType,
-          to: rsvp.email,
-          guestName: rsvp.full_name,
-          confirmationCode: rsvp.confirmation_code || 'N/A',
-          paymentMethod: rsvp.payment_method
-        }
+  try {
+    if (type === "confirmation") {
+      // RSVP confirmation email
+      await sendConfirmationEmail(rsvp.confirmation_code || "N/A", {
+        email: rsvp.email,
+        fullName: rsvp.full_name,
+        paymentMethod: rsvp.payment_method,
       });
-
-      if (error) throw error;
-
-      setEmailStatus({
-        id: rsvp.id,
-        status: 'success',
-        message: `Email sent to ${rsvp.email}`
+    } else {
+      // Status email (confirmed / rejected)
+      await sendStatusEmailEmailJS({
+        to_email: rsvp.email,
+        guest_name: rsvp.full_name,
+        confirmation_code: rsvp.confirmation_code || "N/A",
+        payment_method: rsvp.payment_method,
+        status: rsvp.status as "confirmed" | "rejected",
       });
-
-      setTimeout(() => setEmailStatus(null), 3000);
-    } catch (error: any) {
-      console.error('Failed to send email:', error);
-      setEmailStatus({
-        id: rsvp.id,
-        status: 'error',
-        message: 'Failed to send email'
-      });
-    } finally {
-      setSendingEmail(null);
     }
-  };
+
+    setEmailStatus({
+      id: rsvp.id,
+      status: "success",
+      message: `Email sent to ${rsvp.email}`,
+    });
+
+    setTimeout(() => setEmailStatus(null), 3000);
+  } catch (error) {
+    console.error("Failed to send email:", error);
+    setEmailStatus({
+      id: rsvp.id,
+      status: "error",
+      message: "Failed to send email",
+    });
+  } finally {
+    setSendingEmail(null);
+  }
+};
+
 
   const stats = {
     total: rsvps.length,

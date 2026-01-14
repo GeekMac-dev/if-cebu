@@ -28,7 +28,7 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onRsvpClick }) => {
 
           {/* Main heading */}
           <h1 className="text-4xl sm:text-5xl lg:text-7xl font-extrabold text-white mb-6 tracking-tight">
-            <span className="block">Annual Gala</span>
+            <span className="block">Anniversary</span>
             <span className="block bg-gradient-to-r from-yellow-200 via-pink-200 to-purple-200 bg-clip-text text-transparent">
               Celebration 2026
             </span>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { sendConfirmationEmail } from "@/lib/email";
 import { supabase } from '@/lib/supabase';
 import { User, Mail, Phone, MapPin, CreditCard, Upload, CheckCircle, AlertCircle, Loader2, Copy } from 'lucide-react';
 
@@ -15,7 +16,7 @@ interface FormData {
 // Generate unique confirmation code
 function generateConfirmationCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = 'GALA-';
+  let code = 'IFC-';
   for (let i = 0; i < 8; i++) {
     code += chars.charAt(Math.floor(Math.random() * chars.length));
   }
@@ -103,22 +104,7 @@ const RSVPForm: React.FC = () => {
     }
   };
 
-  const sendConfirmationEmail = async (code: string) => {
-    try {
-      await supabase.functions.invoke('send-email', {
-        body: {
-          type: 'rsvp_confirmation',
-          to: formData.email,
-          guestName: formData.fullName,
-          confirmationCode: code,
-          paymentMethod: formData.paymentMethod
-        }
-      });
-    } catch (error) {
-      console.error('Failed to send confirmation email:', error);
-    }
-  };
-
+ 
   const copyToClipboard = async () => {
     try {
       await navigator.clipboard.writeText(confirmationCode);
@@ -181,7 +167,8 @@ const RSVPForm: React.FC = () => {
       if (insertError) throw insertError;
 
       // Send confirmation email
-      await sendConfirmationEmail(code);
+      await sendConfirmationEmail(code, formData);
+
 
       setSubmitStatus('success');
       setFormData({
